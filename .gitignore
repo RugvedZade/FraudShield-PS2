@@ -1,0 +1,42 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Environment and secrets
+.env
+.env.local
+*.pem
+
+# Generated datasets
+data/**/*.parquet
+data/**/*.csv
+data/**/*.crc
+
+# ML artifacts
+ml/models/**/*.json
+ml/models/**/*.pkl
+ml/models/**/*.joblib
+
+# Spark
+checkpoints/
+spark-warehouse/
+metastore_db/
+
+# Frontend
+node_modules/
+dist/
+.next/
+
+# Logs
+logs/*
+*.log
+
+# IDE and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
