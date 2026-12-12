@@ -1,0 +1,3 @@
+# Python 3.11 base shared by the topic initializer, service probes and API.
+confluent-kafka==2.8.2
+redis==5.2.1

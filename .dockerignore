@@ -1,0 +1,13 @@
+**
+!infra/
+!infra/**
+!common/
+!common/*.py
+!api/
+!api/*.py
+!frontend/
+!frontend/package*.json
+!frontend/index.html
+!frontend/src/
+!frontend/src/**
+!requirements.txt
