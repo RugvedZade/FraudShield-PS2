@@ -1,0 +1,41 @@
+{
+  "run": "1797183714349809900-8f4ad400",
+  "silver": "silver/runs/1797183714349809900-8f4ad400",
+  "gold": "gold/runs/1797183714349809900-8f4ad400",
+  "quality": {
+    "transactions": 600,
+    "missing_scores": 0,
+    "missing_required": 0,
+    "amount_outliers_over_100k": 0,
+    "tp": 25,
+    "fp": 3,
+    "fn": 13,
+    "tn": 558,
+    "input_status": {
+      "accepted": 744,
+      "duplicate": 7
+    },
+    "apps": 144,
+    "ledger_offsets": 751,
+    "bronze_offsets_matched": 751,
+    "precision": 0.8928571428571429,
+    "recall": 0.6578947368421053,
+    "f1": 0.7575757575757576,
+    "false_positive_rate": 0.0053475935828877
+  },
+  "suspicious_accounts": [
+    "m0005@synthetic",
+    "m0013@synthetic",
+    "m0016@synthetic",
+    "m0022@synthetic",
+    "m0036@synthetic",
+    "m0038@synthetic",
+    "m0045@synthetic",
+    "m0046@synthetic",
+    "m0048@synthetic",
+    "m0052@synthetic",
+    "m0062@synthetic",
+    "u0000@synthetic"
+  ],
+  "silver_schema": "struct<txn_id:string,payer_vpa:string,payee_vpa:string,amount:double,ip_city:string,lat:double,lon:double,device_id:string,channel:string,timestamp:bigint,is_fraud_label:int,h3_cell:string,decision:string,fraud_score:double,model_version:string,scoring_timestamp:bigint,inference_latency_ms:double,end_to_end_latency_ms:double,top_3_reasons:array<struct<feature:string,contribution:double,value:double>>,day:date,hour:int>"
+}

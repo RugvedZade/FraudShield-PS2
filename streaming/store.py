@@ -31,6 +31,8 @@ CREATE INDEX IF NOT EXISTS decisions_recent ON decisions(scored);
 CREATE TABLE IF NOT EXISTS outbox(id TEXT PRIMARY KEY, topic TEXT NOT NULL, payload TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT);
 CREATE TABLE IF NOT EXISTS projection(id TEXT PRIMARY KEY, payer TEXT, ts INTEGER, features TEXT);
+CREATE TABLE IF NOT EXISTS rejections(topic TEXT,part INTEGER,offset INTEGER,reason TEXT,raw TEXT,
+    PRIMARY KEY(topic,part,offset));
 """
 
 
@@ -103,23 +105,25 @@ class Processor:
                     event = json.loads(row["raw"])
                 except (ValueError, TypeError):
                     event = {}
-                error = validate(coord[0], event, row["key"], row["received"], self.users, self.merchants)
-                uid = (event.get("txn_id") or event.get("event_id")) if isinstance(event, dict) else None
+                error = row.get("schema_error") or validate(coord[0], event, row["key"], row["received"], self.users, self.merchants)
+                id_field = "txn_id" if coord[0] == "upi_txn" else "event_id"
+                uid = event.get(id_field) if isinstance(event, dict) else None
                 uid = uid if isinstance(uid,str) else None
                 status = "accepted"
-                if not error and db.execute("SELECT 1 FROM history WHERE id=?", (uid,)).fetchone():
+                if not error and db.execute("SELECT 1 FROM records WHERE topic=? AND id=? AND status='accepted'", (coord[0],uid)).fetchone():
                     status = "duplicate"
                 elif not error and event["timestamp"] < previous_max - LATE_MS:
                     error = "event beyond watermark"
                 if error:
                     status = "late" if error == "event beyond watermark" else "invalid"
                     identifier = "/".join(map(str,coord))
+                    db.execute("INSERT INTO rejections VALUES(?,?,?,?,?)", (*coord,error,row["raw"]))
                     db.execute("INSERT INTO outbox VALUES(?,?,?)", (identifier, "dead_letter",
                                json.dumps({**row, "reason":error})))
                 elif status == "accepted":
                     if coord[0] == "upi_txn":
                         self.score(db, event, row["received"])
-                    observe(db,event)
+                    observe(db,event,coord[0])
                     max_time = max(max_time, event["timestamp"])
                 db.execute("INSERT INTO records VALUES(?,?,?,?,?)", (*coord, uid, status))
                 db.execute("INSERT INTO arrivals VALUES(?,?,?,?)", (*coord,row["received"]))
@@ -130,11 +134,11 @@ class Processor:
         start = time.perf_counter()
         values = features(db, e, user, merchant, self.model.config["reference_ms"])
         blocked = self.cache.sismember("fs:blocked_devices", e["device_id"])
-        prob, reasons, decision = self.model.score(values, blocked, e["amount"])
+        prob, reasons, decision, rules = self.model.score(values, blocked, e["amount"])
         took = (time.perf_counter()-start)*1000
         now = time.time_ns()//1000000
         result = {k:e[k] for k in ("txn_id","payer_vpa","payee_vpa","amount","timestamp","ip_city","channel","device_id")}
-        result.update(fraud_score=prob, decision=decision, top_3_reasons=reasons, model_version=self.model.version,
+        result.update(fraud_score=prob, decision=decision, top_3_reasons=reasons, triggered_rules=rules, model_version=self.model.version,
                       scoring_timestamp=now, inference_latency_ms=took, end_to_end_latency_ms=now-received)
         encoded = json.dumps(result, allow_nan=False)
         db.execute("INSERT INTO decisions VALUES(?,?,?,?,?,?)", (e["txn_id"], e["timestamp"], now,

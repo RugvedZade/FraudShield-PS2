@@ -5,6 +5,8 @@ import secrets
 import tempfile
 import threading
 import time
+import logging
+from urllib.parse import urlsplit
 from contextlib import asynccontextmanager, closing, suppress
 from pathlib import Path
 from typing import Literal
@@ -20,6 +22,7 @@ from common.connections import producer, readiness, redis_client
 from common.internal import TOKEN_PATH, initialize_token
 from simulator.events import CITIES
 from streaming.store import DATA, DDL, SCHEMA, Processor, connect
+from streaming.bronze import persist
 
 lock = threading.Lock()
 engine = None
@@ -55,6 +58,16 @@ async def lifespan(app):
 
 
 app = FastAPI(title="FraudShield",lifespan=lifespan)
+
+
+@app.middleware("http")
+async def request_log(request, call_next):
+    started = time.perf_counter()
+    response = await call_next(request)
+    logging.getLogger("uvicorn.error").info(json.dumps({"method":request.method,
+        "path":request.url.path,"status":response.status_code,
+        "elapsed_ms":round((time.perf_counter()-started)*1000,2)}))
+    return response
 
 
 async def broadcast():
@@ -96,11 +109,13 @@ async def process(batch: Batch):
     def work():
         with lock:
             current = runtime()
+            directory = persist(DATA/"bronze",batch.records)
             current.process(batch.records)
             current.deliver(publisher)
-    await asyncio.to_thread(work)
+            return directory
+    directory = await asyncio.to_thread(work)
     changed.set()
-    return {"records":len(batch.records)}
+    return {"records":len(batch.records),"bronze":directory}
 
 
 @app.get("/metrics")
@@ -256,6 +271,10 @@ def feedback(req: Feedback):
 
 @app.websocket("/ws/live")
 async def live(ws: WebSocket, txn_id: str = ""):
+    origin = ws.headers.get("origin")
+    if origin and urlsplit(origin).hostname not in {"localhost","127.0.0.1","::1"}:
+        await ws.close(code=1008)
+        return
     await ws.accept()
     queue = asyncio.Queue(maxsize=1)
     subscribers.add(queue)

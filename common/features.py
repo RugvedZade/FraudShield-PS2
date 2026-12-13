@@ -17,10 +17,12 @@ CREATE INDEX IF NOT EXISTS history_time ON history(ts);
 """
 
 
-def observe(db, e):
+def observe(db, e, topic=None):
+    is_txn = topic == "upi_txn" if topic else "txn_id" in e
+    identifier = "txn:"+e["txn_id"] if is_txn else "app:"+e["event_id"]
     db.execute("INSERT OR IGNORE INTO history VALUES(?,?,?,?,?,?,?,?,?,?)",
-               (e.get("txn_id") or e.get("event_id"), e["payer_vpa"], e["timestamp"],
-                e.get("event", "txn"), e.get("amount"), e.get("payee_vpa"), e["device_id"],
+               (identifier, e["payer_vpa"], e["timestamp"],
+                "txn" if is_txn else e["event"], e.get("amount"), e.get("payee_vpa"), e["device_id"],
                 e.get("lat"), e.get("lon"), e.get("h3_cell")))
 
 

@@ -28,10 +28,20 @@ class Model:
                    for i in np.argsort(-abs(impacts))[:3]]
         threshold = self.config["threshold"]
         decision = "APPROVE"
-        if probability >= threshold or (values["sim_change_24h"] and amount >= float(os.getenv("SIM_HOLD_AMOUNT", "25000"))):
+        rules = []
+        if probability >= threshold:
+            rules.append("model_hold_threshold")
+            decision = "HOLD"
+        if values["sim_change_24h"] and amount >= float(os.getenv("SIM_HOLD_AMOUNT", "25000")):
+            rules.append("recent_sim_high_amount")
             decision = "HOLD"
         if values["txn_count_5m"] >= int(os.getenv("FANOUT_HOLD_COUNT", "10")) and values["new_payee"]:
+            rules.append("velocity_new_payee")
             decision = "HOLD"
-        if device_blocked or probability >= max(threshold, float(os.getenv("BLOCK_THRESHOLD", "0.9"))):
+        if probability >= max(threshold, float(os.getenv("BLOCK_THRESHOLD", "0.9"))):
+            rules.append("model_block_threshold")
             decision = "BLOCK"
-        return probability, reasons, decision
+        if device_blocked:
+            rules.append("blocked_device")
+            decision = "BLOCK"
+        return probability, reasons, decision, rules

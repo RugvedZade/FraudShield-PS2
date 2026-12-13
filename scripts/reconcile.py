@@ -115,7 +115,7 @@ def reconcile(run,timeout,latency_gate):
               result["duplicate_bronze_offsets"],summary["failed"],summary["pending"])) and
               scalar("SELECT COUNT(*) FROM expected")==summary["acked"] and distinct>0 and caught_up and not unsent)
         result["latency_target_pass"] = bool(distinct and result["ai_p95_ms"] is not None and result["ai_p95_ms"]<500 and result["end_to_end_p95_ms"]<3000)
-        result["rate_target_pass"] = summary["acknowledged_eps"] >= .95*summary["requested_eps"]
+        result["rate_target_pass"] = summary["acknowledged_eps"] >= summary["requested_eps"]
         result["pass"] = result["integrity_pass"] and (not latency_gate or (result["latency_target_pass"] and result["rate_target_pass"] and result["kafka_lag"]==0))
         print(json.dumps(result,indent=2),flush=True)
         (directory/"reconciliation.json").write_text(json.dumps(result,indent=2))

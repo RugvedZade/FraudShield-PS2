@@ -58,7 +58,13 @@ x-job: &job
 
 x-spark: &spark
   <<: *job
+  depends_on:
+    <<: *ready
+    api: {condition: service_healthy}
   group_add: ["65532"]
+  environment:
+    <<: *client-env
+    SPARK_MAX_OFFSETS: ${SPARK_MAX_OFFSETS:-600}
   image: fraudshield-spark:3.5.5
   build: {context: ., dockerfile: infra/spark.Dockerfile}
   mem_limit: ${SPARK_MEMORY:-800m}
@@ -193,7 +199,7 @@ services:
       MODEL_VERSION: ${MODEL_VERSION:-v1}
     depends_on: *ready
     restart: unless-stopped
-    cpus: 0.5
+    cpus: ${API_CPUS:-1.5}
     mem_limit: ${API_MEMORY:-384m}
     ports: ["127.0.0.1:${API_PORT:-8000}:8000"]
     healthcheck:

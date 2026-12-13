@@ -1,0 +1,132 @@
+{
+  "payment": {
+    "txn_id": "payment-8f2cad2a-9a32-49dc-b12c-c8d272710338",
+    "decision": "PENDING",
+    "receipt": {
+      "topic": "upi_txn",
+      "partition": 2,
+      "offset": 209
+    }
+  },
+  "decision": "APPROVE",
+  "feedback": {
+    "feedback_id": "3905dc04398e4086b3ec05e1babf2aeb",
+    "action": "false_alarm"
+  },
+  "scenario": {
+    "scenario_id": "a8e5ca51a0f2",
+    "payer_vpa": "u0000@synthetic",
+    "txn_ids": [
+      "mule-a8e5ca51a0f2-0",
+      "mule-a8e5ca51a0f2-1",
+      "mule-a8e5ca51a0f2-2",
+      "mule-a8e5ca51a0f2-3",
+      "mule-a8e5ca51a0f2-4",
+      "mule-a8e5ca51a0f2-5",
+      "mule-a8e5ca51a0f2-6",
+      "mule-a8e5ca51a0f2-7",
+      "mule-a8e5ca51a0f2-8",
+      "mule-a8e5ca51a0f2-9",
+      "mule-a8e5ca51a0f2-10",
+      "mule-a8e5ca51a0f2-11",
+      "mule-a8e5ca51a0f2-12",
+      "mule-a8e5ca51a0f2-13",
+      "mule-a8e5ca51a0f2-14"
+    ],
+    "receipts": [
+      {
+        "topic": "upi_txn",
+        "partition": 2,
+        "offset": 210
+      },
+      {
+        "topic": "upi_txn",
+        "partition": 2,
+        "offset": 211
+      },
+      {
+        "topic": "upi_txn",
+        "partition": 2,
+        "offset": 212
+      },
+      {
+        "topic": "upi_txn",
+        "partition": 2,
+        "offset": 213
+      },
+      {
+        "topic": "upi_txn",
+        "partition": 2,
+        "offset": 214
+      },
+      {
+        "topic": "upi_txn",
+        "partition": 2,
+        "offset": 215
+      },
+      {
+        "topic": "upi_txn",
+        "partition": 2,
+        "offset": 216
+      },
+      {
+        "topic": "upi_txn",
+        "partition": 2,
+        "offset": 217
+      },
+      {
+        "topic": "upi_txn",
+        "partition": 2,
+        "offset": 218
+      },
+      {
+        "topic": "upi_txn",
+        "partition": 2,
+        "offset": 219
+      },
+      {
+        "topic": "upi_txn",
+        "partition": 2,
+        "offset": 220
+      },
+      {
+        "topic": "upi_txn",
+        "partition": 2,
+        "offset": 221
+      },
+      {
+        "topic": "upi_txn",
+        "partition": 2,
+        "offset": 222
+      },
+      {
+        "topic": "upi_txn",
+        "partition": 2,
+        "offset": 223
+      },
+      {
+        "topic": "upi_txn",
+        "partition": 2,
+        "offset": 224
+      }
+    ]
+  },
+  "graph_nodes": 180,
+  "graph_edges": 436,
+  "suspicious": [
+    "m0005@synthetic",
+    "m0013@synthetic",
+    "m0016@synthetic",
+    "m0022@synthetic",
+    "m0036@synthetic",
+    "m0038@synthetic",
+    "m0045@synthetic",
+    "m0046@synthetic",
+    "m0048@synthetic",
+    "m0052@synthetic",
+    "m0062@synthetic",
+    "u0000@synthetic"
+  ],
+  "mobile_overflow": false,
+  "browser_errors": []
+}
