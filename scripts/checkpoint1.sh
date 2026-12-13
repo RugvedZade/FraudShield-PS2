@@ -15,8 +15,13 @@ done
 "${compose[@]}" logs --no-color --tail=12 topic-init
 # Re-run with populated volumes to check the idempotent path and current quorum.
 "${compose[@]}" run --rm --no-deps -T topic-init
-for service in reference simulator spark-streaming spark-batch ml-training; do
-    "${compose[@]}" run --rm --no-deps -T "$service"
+for service in reference simulator ml-training; do
+    role="$service"
+    [[ "$role" != ml-training ]] || role=ml
+    "${compose[@]}" run --rm --no-deps -T "$service" python -m infra.probe "$role"
+done
+for role in streaming batch; do
+    "${compose[@]}" run --rm --no-deps -T "spark-$role" --master 'local[1]' --driver-memory 480m --conf spark.ui.enabled=false /opt/fraudshield/spark_probe.py "$role"
 done
 "${compose[@]}" exec -T api python - <<'PY'
 import json

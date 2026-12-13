@@ -1,0 +1,31 @@
+{
+  "run_id": "first-10eps",
+  "requested_eps": 10.0,
+  "acked": 120,
+  "failed": 0,
+  "pending": 0,
+  "acknowledged_eps": 9.74061781865342,
+  "acknowledged_unique_ids": 120,
+  "acknowledged_by_topic": {
+    "app_event": 19,
+    "upi_txn": 101
+  },
+  "status_counts": {
+    "accepted": 120
+  },
+  "expected_unique_decisions": 101,
+  "missing_bronze_offsets": 0,
+  "missing_scored_ids": 0,
+  "unprocessed_offsets": 0,
+  "rejected_or_late": 0,
+  "duplicate_scored_ids": 0,
+  "duplicate_bronze_offsets": 0,
+  "missing_examples": [],
+  "ai_p95_ms": 5.03830000002381,
+  "end_to_end_p95_ms": 424548.0,
+  "kafka_lag": 0,
+  "integrity_pass": true,
+  "latency_target_pass": false,
+  "rate_target_pass": true,
+  "pass": true
+}

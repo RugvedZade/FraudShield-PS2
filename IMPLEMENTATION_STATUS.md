@@ -5,8 +5,8 @@
 | 0 | Project structure | Completed |
 | 1 | Infrastructure | Completed and verified on the development engine |
 | 2 | Reference data and simulator | Parquet and both Kafka inputs verified. Mule-ring endpoint integration in progress. |
-| 3 | Stream processing | Pending |
-| 4 | Machine learning | Pending |
+| 3 | Stream processing | Both Kafka topics, Bronze, Redis and logical reconciliation verified. Recovery and edge tests in progress. |
+| 4 | Machine learning | v1 trained and evaluated, live Kafka scores and exact tree contributions verified. |
 | 5 | Batch ETL and graph analytics | Pending |
 | 6 | FastAPI backend | Pending |
 | 7 | React live dashboard | Pending |
@@ -59,3 +59,5 @@ Update this document after every implementation checkpoint with actual test resu
 ## 13 December delivery run
 
 Generated 120 synthetic customers, 65 merchants and 9,000 labeled transactions across 90 days. Kafka acknowledged 101 transaction and 19 app messages at a configured 10 events/sec (9.74 acknowledged/sec). Delivery coordinates are under reports/proof/kafka.
+
+The first run reconciled 120 raw offsets and 101 scored IDs. Source backlog accumulated during implementation. AI p95 was 5.04 ms and end-to-end p95 was 424,548 ms in this catch-up run. Held-out model F1 was 0.800, precision 0.750 and recall 0.857. See reports/proof/checkpoint3/first-run.json and reports/proof/ai_model/evaluation.json.

@@ -1,0 +1,2 @@
+﻿spark-streaming-1  | COMMITTED 0 120 batch-a8f82001bbe636f6a88c8b05 {"records":120}
+spark-streaming-1  | 26/12/13 17:29:58 WARN ProcessingTimeExecutor: Current batch is falling behind. The trigger interval is 2000 milliseconds, but spent 38801 milliseconds

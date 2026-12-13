@@ -58,11 +58,13 @@ x-job: &job
 
 x-spark: &spark
   <<: *job
+  group_add: ["65532"]
   image: fraudshield-spark:3.5.5
   build: {context: ., dockerfile: infra/spark.Dockerfile}
   mem_limit: ${SPARK_MEMORY:-800m}
   cpus: ${SPARK_CPUS:-1.0}
   volumes:
+    - ./common:/code/common:ro
     - ./streaming:/code/streaming:ro
     - ./batch:/code/batch:ro
     - ./data:/workspace/data
@@ -161,11 +163,24 @@ services:
 
   spark-batch:
     <<: *spark
-    command: ["--master", "local[${SPARK_CORES:-1}]", "--driver-memory", "${SPARK_HEAP:-480m}", "--conf", "spark.ui.enabled=false", "--conf", "spark.sql.shuffle.partitions=${SPARK_PARTITIONS:-3}", "--conf", "spark.driver.extraJavaOptions=-XX:ActiveProcessorCount=${SPARK_CORES:-1}", "/opt/fraudshield/spark_probe.py", "batch"]
+    command: ["--master", "local[${SPARK_CORES:-1}]", "--driver-memory", "${SPARK_HEAP:-480m}", "--conf", "spark.ui.enabled=false", "--conf", "spark.sql.shuffle.partitions=${SPARK_PARTITIONS:-3}", "--conf", "spark.driver.extraJavaOptions=-XX:ActiveProcessorCount=${SPARK_CORES:-1}", "/code/batch/job.py"]
 
   spark-streaming:
     <<: *spark
-    command: ["--master", "local[${SPARK_CORES:-1}]", "--driver-memory", "${SPARK_HEAP:-480m}", "--conf", "spark.ui.enabled=false", "--conf", "spark.sql.shuffle.partitions=${SPARK_PARTITIONS:-3}", "--conf", "spark.driver.extraJavaOptions=-XX:ActiveProcessorCount=${SPARK_CORES:-1}", "/opt/fraudshield/spark_probe.py", "streaming"]
+    restart: unless-stopped
+    command: ["--master", "local[${SPARK_CORES:-1}]", "--driver-memory", "${SPARK_HEAP:-480m}", "--conf", "spark.ui.enabled=false", "--conf", "spark.sql.shuffle.partitions=${SPARK_PARTITIONS:-3}", "--conf", "spark.driver.extraJavaOptions=-XX:ActiveProcessorCount=${SPARK_CORES:-1}", "/code/streaming/job.py"]
+
+  batch-scheduler:
+    <<: *spark
+    profiles: ["schedule"]
+    restart: unless-stopped
+    entrypoint: ["/bin/bash", "/code/batch/scheduled.sh"]
+    command: []
+    environment:
+      <<: *client-env
+      BATCH_INTERVAL_SECONDS: ${BATCH_INTERVAL_SECONDS:-3600}
+      SPARK_CORES: ${SPARK_CORES:-1}
+      SPARK_HEAP: ${SPARK_HEAP:-480m}
 
   api:
     image: fraudshield-application:local
