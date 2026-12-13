@@ -118,10 +118,77 @@ async def process(batch: Batch):
     return {"records":len(batch.records),"bronze":directory}
 
 
+def assessment_batch_metrics():
+    latest = DATA / "batch" / "LATEST.json"
+
+    if not latest.exists():
+        return {}
+
+    try:
+        manifest = json.loads(
+            latest.read_text(encoding="utf-8")
+        )
+
+        gold = DATA / manifest["gold"]
+
+        tables = [
+            "daily",
+            "city",
+            "channel",
+            "hourly",
+            "decisions"
+        ]
+
+        gold_rows = 0
+
+        for table in tables:
+            files = list(
+                (gold / table).glob("part-*.parquet")
+            )
+
+            if not files:
+                raise ValueError(
+                    f"Missing Gold table: {table}"
+                )
+
+            for file in files:
+                gold_rows += pq.ParquetFile(
+                    file
+                ).metadata.num_rows
+
+        quality = manifest["quality"]
+
+        checks = [
+            "missing_scores" in quality,
+            "missing_required" in quality,
+            "amount_outliers_over_100k" in quality,
+            (
+                "ledger_offsets" in quality
+                and "bronze_offsets_matched" in quality
+            )
+        ]
+
+        return {
+            "gold_rows": gold_rows,
+            "dq_checks": sum(checks)
+        }
+
+    except Exception as error:
+        logging.getLogger(__name__).warning(
+            "Batch metrics unavailable: %s", error
+        )
+        return {}
+
+
 @app.get("/metrics")
 def metrics():
     with closing(connect()) as db:
-        return views.metrics(db)
+        result = views.metrics(db)
+
+    result["ws_clients"] = len(subscribers)
+    result.update(assessment_batch_metrics())
+
+    return result
 
 
 @app.post("/internal/export", include_in_schema=False, dependencies=[Depends(internal_access)])
