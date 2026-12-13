@@ -12,6 +12,8 @@ venv/
 *.pem
 
 # Generated datasets
+data/
+ml/models/
 data/**/*.parquet
 data/**/*.csv
 data/**/*.crc

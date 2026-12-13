@@ -4,7 +4,7 @@
 |---|---|---|
 | 0 | Project structure | Completed |
 | 1 | Infrastructure | Completed and verified on the development engine |
-| 2 | Reference data and simulator | Pending |
+| 2 | Reference data and simulator | Parquet and both Kafka inputs verified. Mule-ring endpoint integration in progress. |
 | 3 | Stream processing | Pending |
 | 4 | Machine learning | Pending |
 | 5 | Batch ETL and graph analytics | Pending |
@@ -55,3 +55,7 @@ The reference, simulator and training services currently run infrastructure prob
 
 ## Instructions
 Update this document after every implementation checkpoint with actual test results, completed tasks, errors, limitations and remaining work.
+
+## 13 December delivery run
+
+Generated 120 synthetic customers, 65 merchants and 9,000 labeled transactions across 90 days. Kafka acknowledged 101 transaction and 19 app messages at a configured 10 events/sec (9.74 acknowledged/sec). Delivery coordinates are under reports/proof/kafka.

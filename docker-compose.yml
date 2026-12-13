@@ -38,6 +38,7 @@ x-broker: &broker
     retries: 8
 
 x-client-env: &client-env
+  PYTHONPATH: /code:/app
   KAFKA_BOOTSTRAP_SERVERS: kafka-1:9092,kafka-2:9092,kafka-3:9092
   REDIS_URL: redis://redis:6379/0
   OPENBLAS_NUM_THREADS: "1"
@@ -49,7 +50,7 @@ x-dependencies: &ready
 
 x-job: &job
   profiles: ["jobs"]
-  volumes: [./data:/workspace/data]
+  volumes: [./data:/workspace/data, ./simulator:/code/simulator:ro, ./common:/code/common:ro]
   environment: *client-env
   depends_on: *ready
   cpus: 1.0
@@ -62,6 +63,8 @@ x-spark: &spark
   mem_limit: ${SPARK_MEMORY:-800m}
   cpus: ${SPARK_CPUS:-1.0}
   volumes:
+    - ./streaming:/code/streaming:ro
+    - ./batch:/code/batch:ro
     - ./data:/workspace/data
     - spark-data:/data
     - spark-checkpoints:/checkpoints
@@ -124,27 +127,37 @@ services:
     <<: *job
     image: fraudshield-reference:cp1
     build: {context: ., dockerfile: infra/python.Dockerfile, target: reference}
-    command: ["python", "-m", "infra.probe", "reference"]
+    command: ["python", "-m", "simulator.reference"]
 
   simulator:
     <<: *job
-    image: fraudshield-client:cp1
-    build: {context: ., dockerfile: infra/python.Dockerfile, target: base}
-    command: ["python", "-m", "infra.probe", "simulator"]
+    image: fraudshield-reference:cp1
+    build: {context: ., dockerfile: infra/python.Dockerfile, target: reference}
+    command: ["python", "-m", "simulator.produce"]
     environment:
       <<: *client-env
       EVENTS_PER_SECOND: "${EVENTS_PER_SECOND:-10}"
 
   ml-training:
     <<: *job
-    volumes:
+    volumes: &application-volumes
+      - ./common:/code/common:ro
+      - ./ml:/code/ml:ro
+      - ./simulator:/code/simulator:ro
+      - ./api:/code/api:ro
+      - ./streaming:/code/streaming:ro
+      - ./batch:/code/batch:ro
+      - ./scripts:/code/scripts:ro
+      - ./tests:/code/tests:ro
+      - ./reports/proof:/workspace/proof
+      - decision-state:/state
       - ./data:/workspace/data
       - ./ml/models:/workspace/ml/models
-    image: fraudshield-ml:cp1
-    build: {context: ., dockerfile: infra/python.Dockerfile, target: ml}
+    image: fraudshield-application:local
+    build: {context: ., dockerfile: infra/python.Dockerfile, target: application}
     mem_limit: ${ML_MEMORY:-512m}
     cpus: ${ML_CPUS:-1.0}
-    command: ["python", "-m", "infra.probe", "ml"]
+    command: ["python", "-m", "ml.train"]
 
   spark-batch:
     <<: *spark
@@ -155,13 +168,18 @@ services:
     command: ["--master", "local[${SPARK_CORES:-1}]", "--driver-memory", "${SPARK_HEAP:-480m}", "--conf", "spark.ui.enabled=false", "--conf", "spark.sql.shuffle.partitions=${SPARK_PARTITIONS:-3}", "--conf", "spark.driver.extraJavaOptions=-XX:ActiveProcessorCount=${SPARK_CORES:-1}", "/opt/fraudshield/spark_probe.py", "streaming"]
 
   api:
-    image: fraudshield-api:cp1
-    build: {context: ., dockerfile: infra/python.Dockerfile, target: api}
-    environment: *client-env
+    image: fraudshield-application:local
+    build: {context: ., dockerfile: infra/python.Dockerfile, target: application}
+    working_dir: /code
+    volumes: *application-volumes
+    command: ["python", "-m", "uvicorn", "api.app:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      <<: *client-env
+      MODEL_VERSION: ${MODEL_VERSION:-v1}
     depends_on: *ready
     restart: unless-stopped
     cpus: 0.5
-    mem_limit: 112m
+    mem_limit: ${API_MEMORY:-384m}
     ports: ["127.0.0.1:${API_PORT:-8000}:8000"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=8)"]
@@ -185,6 +203,7 @@ services:
       retries: 3
 
 volumes:
+  decision-state:
   kafka-1-data:
   kafka-2-data:
   kafka-3-data:
