@@ -47,6 +47,7 @@ def initialize():
     with closing(connect()) as db, db:
         db.execute("PRAGMA journal_mode=WAL")
         db.executescript(SCHEMA + DDL)
+        db.execute("CREATE INDEX IF NOT EXISTS history_txn_cover ON history(payer,kind,ts,payee,device)")
         if not db.execute("SELECT 1 FROM kv WHERE k='seeded'").fetchone():
             for event in history:
                 observe(db, event)
@@ -97,6 +98,8 @@ class Processor:
             watermark = db.execute("SELECT v FROM kv WHERE k='event_max'").fetchone()
             previous_max = int(watermark[0]) if watermark else 0
             max_time = previous_max
+            pending_scores = []
+            score_batch_size = max(1, min(256, int(os.getenv("SCORE_BATCH_SIZE", "4"))))
             for row in records:
                 coord = (row["topic"], row["partition"], row["offset"])
                 if db.execute("SELECT 1 FROM records WHERE topic=? AND part=? AND offset=?", coord).fetchone():
@@ -122,19 +125,43 @@ class Processor:
                                json.dumps({**row, "reason":error})))
                 elif status == "accepted":
                     if coord[0] == "upi_txn":
-                        self.score(db, event, row["received"])
+                        pending_scores.append(self.prepare_score(db, event, row["received"]))
+                        if len(pending_scores) >= score_batch_size:
+                            self.flush_scores(db, pending_scores)
+                            pending_scores.clear()
                     observe(db,event,coord[0])
                     max_time = max(max_time, event["timestamp"])
                 db.execute("INSERT INTO records VALUES(?,?,?,?,?)", (*coord, uid, status))
                 db.execute("INSERT INTO arrivals VALUES(?,?,?,?)", (*coord,row["received"]))
+            self.flush_scores(db, pending_scores)
             db.execute("INSERT OR REPLACE INTO kv VALUES('event_max',?)", (str(max_time),))
 
     def score(self, db, e, received):
-        user, merchant = self.users[e["payer_vpa"]], self.merchants.get(e["payee_vpa"], {"risk_tier":"medium"})
+        self.flush_scores(db, [self.prepare_score(db, e, received)])
+
+    def prepare_score(self, db, e, received):
         start = time.perf_counter()
+        user, merchant = self.users[e["payer_vpa"]], self.merchants.get(e["payee_vpa"], {"risk_tier":"medium"})
         values = features(db, e, user, merchant, self.model.config["reference_ms"])
-        blocked = self.cache.sismember("fs:blocked_devices", e["device_id"])
-        prob, reasons, decision, rules = self.model.score(values, blocked, e["amount"])
+        return e, received, start, values
+
+    def flush_scores(self, db, pending):
+        if not pending:
+            return
+        # Read blocked-device membership together; never skip the block rule.
+        with self.cache.pipeline(transaction=False) as pipe:
+            for e, _, _, _ in pending:
+                pipe.sismember("fs:blocked_devices", e["device_id"])
+            blocked = pipe.execute()
+        predictions = self.model.score_many([
+            (values, flag, e["amount"])
+            for (e, _, _, values), flag in zip(pending, blocked, strict=True)
+        ])
+        for (e, received, start, values), prediction in zip(pending, predictions, strict=True):
+            self.record_score(db, e, received, start, values, prediction)
+
+    def record_score(self, db, e, received, start, values, prediction):
+        prob, reasons, decision, rules = prediction
         took = (time.perf_counter()-start)*1000
         now = time.time_ns()//1000000
         result = {k:e[k] for k in ("txn_id","payer_vpa","payee_vpa","amount","timestamp","ip_city","channel","device_id")}

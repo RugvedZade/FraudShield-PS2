@@ -21,9 +21,20 @@ class Model:
         self.booster.load_model(path / "model.ubj")
 
     def score(self, values, device_blocked, amount):
-        matrix = xgb.DMatrix(np.array([[values[k] for k in FEATURES]], dtype=np.float32), feature_names=list(FEATURES), nthread=1)
-        probability = float(self.booster.predict(matrix)[0])
-        impacts = self.booster.predict(matrix, pred_contribs=True)[0][:-1]
+        return self.score_many([(values, device_blocked, amount)])[0]
+
+    def score_many(self, rows):
+        if not rows:
+            return []
+        matrix = xgb.DMatrix(
+            np.asarray([[values[k] for k in FEATURES] for values, _, _ in rows], dtype=np.float32),
+            feature_names=list(FEATURES), nthread=1)
+        probabilities = self.booster.predict(matrix)
+        contributions = self.booster.predict(matrix, pred_contribs=True)
+        return [self._decision(values, blocked, amount, float(prob), impacts[:-1])
+                for (values, blocked, amount), prob, impacts in zip(rows, probabilities, contributions, strict=True)]
+
+    def _decision(self, values, device_blocked, amount, probability, impacts):
         reasons = [{"feature": FEATURES[i], "contribution": float(impacts[i]), "value": values[FEATURES[i]]}
                    for i in np.argsort(-abs(impacts))[:3]]
         threshold = self.config["threshold"]
